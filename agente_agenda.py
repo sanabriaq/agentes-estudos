@@ -2,20 +2,15 @@ import json
 from datetime import date
 from pathlib import Path
 
-import anthropic
-from dotenv import load_dotenv
+from nucleo import rodar_agente
 
-load_dotenv()
-
-client = anthropic.Anthropic()
-MODELO = "claude-haiku-4-5-20251001"
 ARQUIVO = Path(__file__).parent / "agenda.json"
 
 DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
         "sexta-feira", "sábado", "domingo"]
 
 
-# ---------- Parte 1: as ferramentas (funções SUAS, código normal) ----------
+# ---------- Ferramentas (funções suas) ----------
 
 def carregar() -> list[dict]:
     if not ARQUIVO.exists():
@@ -52,8 +47,6 @@ FUNCOES = {
     "marcar_compromisso": marcar_compromisso,
 }
 
-# ---------- Parte 2: a descrição das ferramentas (o que a IA enxerga) ----------
-
 FERRAMENTAS = [
     {
         "name": "listar_compromissos",
@@ -85,45 +78,16 @@ FERRAMENTAS = [
 ]
 
 
-# ---------- Parte 3: o laço do agente ----------
+# ---------- O agente ----------
 
-def rodar_agente(pedido: str) -> str:
+def agente_agenda(pedido: str) -> str:
     hoje = date.today()
     sistema = (
         f"Você é um assistente de agenda. Hoje é {DIAS[hoje.weekday()]}, "
         f"{hoje.isoformat()}. Use as ferramentas para consultar e marcar "
         "compromissos. Responda em português, de forma curta."
     )
-    mensagens = [{"role": "user", "content": pedido}]
-
-    for _ in range(6):  # limite de passos, para nunca rodar sem fim
-        resposta = client.messages.create(
-            model=MODELO,
-            max_tokens=1024,
-            system=sistema,
-            tools=FERRAMENTAS,
-            messages=mensagens,
-        )
-
-        # Sem pedido de ferramenta: a IA terminou, devolve o texto final
-        if resposta.stop_reason != "tool_use":
-            return "".join(b.text for b in resposta.content if b.type == "text")
-
-        # Com pedido de ferramenta: guarda o que a IA disse e executa
-        mensagens.append({"role": "assistant", "content": resposta.content})
-        resultados = []
-        for bloco in resposta.content:
-            if bloco.type == "tool_use":
-                print(f"  [ferramenta] {bloco.name} {bloco.input}")
-                resultado = FUNCOES[bloco.name](**bloco.input)
-                resultados.append({
-                    "type": "tool_result",
-                    "tool_use_id": bloco.id,
-                    "content": resultado,
-                })
-        mensagens.append({"role": "user", "content": resultados})
-
-    return "Parei: passos demais para um único pedido."
+    return rodar_agente(sistema, FERRAMENTAS, FUNCOES, pedido)
 
 
 if __name__ == "__main__":
@@ -134,4 +98,4 @@ if __name__ == "__main__":
             break
         if not pedido:
             continue
-        print("Agente:", rodar_agente(pedido))
+        print("Agente:", agente_agenda(pedido))
