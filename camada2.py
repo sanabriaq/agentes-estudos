@@ -1,7 +1,8 @@
 from nucleo import client, MODELO
 from agente_agenda import FERRAMENTAS, FUNCOES
 
-mensagens = [{"role": "user", "content": "Marque uma reunião no dia 2026-12-30 às 9h, e se não der, marque às 10h"}]
+mensagens = [{"role": "user", "content": "Marque uma reunião de equipe no dia 2026-12-30 às 9h, e se não der, marque às 10h"}]
+
 # 1ª chamada: a IA pede a ferramenta
 resposta = client.messages.create(
     model=MODELO, max_tokens=1024, tools=FERRAMENTAS, messages=mensagens
